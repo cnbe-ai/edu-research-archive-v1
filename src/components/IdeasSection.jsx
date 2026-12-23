@@ -3,13 +3,14 @@ import {
   Plus,
   Pencil,
   Trash2,
-  RotateCcw,
   Save,
   X,
   Info,
   Lightbulb,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
+  Database,
 } from 'lucide-react';
 import { IDEA_TYPES, IDEA_STATUSES } from '../data/sampleData.js';
 
@@ -25,16 +26,21 @@ const EMPTY_FORM = {
   type: IDEA_TYPES[0],
   status: IDEA_STATUSES[0],
   tagsText: '',
+  url: '',
   summary: '',
   body: '',
 };
 
 export default function IdeasSection({
   ideas,
+  user,
+  isAdmin,
+  isFirebaseConfigured,
   onAddIdea,
   onUpdateIdea,
   onDeleteIdea,
-  onResetIdeas,
+  onSeedIdeas,
+  busy,
 }) {
   const [statusFilter, setStatusFilter] = useState('전체');
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -58,11 +64,12 @@ export default function IdeasSection({
   const openEditForm = (idea) => {
     setEditingId(idea.id);
     setForm({
-      title: idea.title,
-      type: idea.type,
-      status: idea.status,
+      title: idea.title || '',
+      type: idea.type || IDEA_TYPES[0],
+      status: idea.status || IDEA_STATUSES[0],
       tagsText: (idea.tags || []).join(', '),
-      summary: idea.summary,
+      url: idea.url || '',
+      summary: idea.summary || '',
       body: idea.body || '',
     });
     setFormError('');
@@ -76,8 +83,10 @@ export default function IdeasSection({
     setFormError('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (!isAdmin) return;
+
     const trimmedTitle = form.title.trim();
     const trimmedSummary = form.summary.trim();
 
@@ -95,56 +104,64 @@ export default function IdeasSection({
       .map((tag) => tag.trim().replace(/^#/, ''))
       .filter(Boolean);
 
+    const today = new Date().toISOString().slice(0, 10);
     const payload = {
       title: trimmedTitle,
       type: form.type,
       status: form.status,
       tags,
+      url: form.url.trim(),
       summary: trimmedSummary,
       body: form.body.trim(),
-      updatedAt: new Date().toISOString().slice(0, 10),
+      updatedAt: today,
     };
 
-    if (editingId) {
-      onUpdateIdea(editingId, payload);
-    } else {
-      onAddIdea(payload);
+    try {
+      if (editingId) {
+        await onUpdateIdea(editingId, payload);
+      } else {
+        await onAddIdea({ ...payload, date: today });
+      }
+      closeForm();
+    } catch (error) {
+      setFormError(error.message || '저장 중 오류가 발생했습니다.');
     }
-    closeForm();
   };
 
-  const handleDelete = (idea) => {
+  const handleDelete = async (idea) => {
+    if (!isAdmin) return;
     const ok = window.confirm(
       `"${idea.title}" 아이디어를 삭제할까요?\n삭제한 내용은 되돌릴 수 없습니다.`
     );
-    if (ok) {
-      onDeleteIdea(idea.id);
-      if (editingId === idea.id) closeForm();
-    }
+    if (!ok) return;
+    await onDeleteIdea(idea.id);
+    if (editingId === idea.id) closeForm();
   };
 
   return (
     <div className="space-y-6">
-      {/* Stage 1 Local Storage Notice */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-          <div className="text-xs leading-relaxed text-amber-900 sm:text-sm">
-            <span className="font-bold">임시 미리보기 모드:</span> 작성한
-            아이디어와 초고는 지금 사용하는 컴퓨터의 브라우저(localStorage)에만
-            저장됩니다. 2단계에서 관리자 로그인과 클라우드 DB가 연결되면 다른
-            기기에서도 함께 관리할 수 있습니다.
+      {/* Read-only notice for visitors / non-admins */}
+      {!isAdmin && (
+        <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-indigo-500" />
+          <div className="text-xs leading-relaxed text-slate-700 sm:text-sm">
+            {user ? (
+              <>
+                현재 <strong>{user.email}</strong> 계정으로 로그인되어 있으나
+                관리자 이메일과 일치하지 않아 <strong>읽기 전용 모드</strong>로
+                표시됩니다. 글 작성·수정·삭제는 관리자 계정에서만 활성화됩니다.
+              </>
+            ) : (
+              <>
+                공개된 콘텐츠 아이디어는 누구나 열람할 수 있습니다. 새 아이디어
+                작성·수정·삭제는 오른쪽 위{' '}
+                <strong>Google 관리자 로그인</strong> 후 관리자 계정으로만
+                가능합니다.
+              </>
+            )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onResetIdeas}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-800 transition hover:bg-amber-100"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          샘플 복원
-        </button>
-      </div>
+      )}
 
       {/* Header & Add Button */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -153,22 +170,39 @@ export default function IdeasSection({
             콘텐츠 아이디어 · 초고 관리
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            블로그 글, 카드뉴스, 수업 지도안 아이디어를 자유롭게 추가하고
-            다듬어보세요.
+            {isFirebaseConfigured
+              ? 'Firestore ideas 컬렉션과 실시간으로 연결되어 있습니다.'
+              : '블로그 글, 카드뉴스, 수업 지도안 아이디어를 모아보는 공간입니다.'}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={openCreateForm}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
-        >
-          <Plus className="h-4 w-4" />
-          새 아이디어 작성
-        </button>
+
+        {isAdmin && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isFirebaseConfigured && ideas.length === 0 && (
+              <button
+                type="button"
+                onClick={onSeedIdeas}
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-60"
+              >
+                <Database className="h-4 w-4" />
+                샘플 아이디어 올리기
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={openCreateForm}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+            >
+              <Plus className="h-4 w-4" />
+              새 아이디어 작성
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Create / Edit Form */}
-      {isFormOpen && (
+      {/* Create / Edit Form (Admin only) */}
+      {isAdmin && isFormOpen && (
         <form
           onSubmit={handleSubmit}
           className="space-y-4 rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm sm:p-6"
@@ -259,7 +293,7 @@ export default function IdeasSection({
               </select>
             </div>
 
-            <div className="sm:col-span-2">
+            <div>
               <label
                 htmlFor="idea-tags"
                 className="mb-1 block text-xs font-semibold text-slate-700"
@@ -274,6 +308,25 @@ export default function IdeasSection({
                   setForm({ ...form, tagsText: event.target.value })
                 }
                 placeholder="예: 생성형AI, 수업지도안, 카드뉴스"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="idea-url"
+                className="mb-1 block text-xs font-semibold text-slate-700"
+              >
+                참고 외부 링크 (선택)
+              </label>
+              <input
+                id="idea-url"
+                type="url"
+                value={form.url}
+                onChange={(event) =>
+                  setForm({ ...form, url: event.target.value })
+                }
+                placeholder="https://..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
               />
             </div>
@@ -327,7 +380,8 @@ export default function IdeasSection({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
             >
               <Save className="h-4 w-4" />
               {editingId ? '수정 내용 저장' : '아이디어 저장'}
@@ -369,8 +423,9 @@ export default function IdeasSection({
             표시할 아이디어가 없습니다.
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            오른쪽 위 &apos;새 아이디어 작성&apos; 버튼을 눌러 첫 초고를
-            적어보세요.
+            {isAdmin
+              ? '오른쪽 위 "새 아이디어 작성" 버튼을 눌러 첫 초고를 적어보세요.'
+              : '등록된 콘텐츠 아이디어가 아직 없습니다.'}
           </p>
         </div>
       ) : (
@@ -391,13 +446,13 @@ export default function IdeasSection({
                       <span
                         className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusClass}`}
                       >
-                        {idea.status}
+                        {idea.status || '아이디어'}
                       </span>
                       <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                        {idea.type}
+                        {idea.type || '연구 노트'}
                       </span>
                       <span className="text-xs text-slate-400">
-                        수정일 {idea.updatedAt}
+                        작성/수정일 {idea.updatedAt || idea.date || '-'}
                       </span>
                     </div>
 
@@ -409,39 +464,50 @@ export default function IdeasSection({
                       {idea.summary}
                     </p>
 
-                    {idea.tags && idea.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 pt-1">
-                        {idea.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
-                          >
-                            #{tag}
-                          </span>
-                        ))}
-                      </div>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {(idea.tags || []).map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600"
+                        >
+                          #{tag}
+                        </span>
+                      ))}
+                      {idea.url && (
+                        <a
+                          href={idea.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          참고 링크
+                        </a>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openEditForm(idea)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                      수정
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(idea)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      삭제
-                    </button>
-                  </div>
+                  {/* Actions (Admin only) */}
+                  {isAdmin && (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openEditForm(idea)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        수정
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(idea)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        삭제
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Expandable Draft Preview */}
