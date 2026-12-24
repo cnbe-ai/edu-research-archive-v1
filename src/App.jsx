@@ -342,10 +342,12 @@ export default function App() {
         ) : (
           <IdeasSection
             ideas={ideas}
+            resources={resources}
             user={user}
             isAdmin={isAdmin}
             isFirebaseConfigured={isFirebaseConfigured}
             onAddIdea={handleAddIdea}
+            onAddResource={handleAddResource}
             onUpdateIdea={handleUpdateIdea}
             onDeleteIdea={handleDeleteIdea}
             onSeedIdeas={handleSeedIdeas}
@@ -359,7 +361,7 @@ export default function App() {
           <p>
             교육-연구 아카이브 및 콘텐츠 아이디어 사이트 ·{' '}
             <span className="font-medium text-slate-700">
-              2단계 (Firebase Spark 무료 요금제)
+              3단계 (Firebase + Gemini AI 연동)
             </span>
           </p>
           <p>Vite + React (JS) + Tailwind CSS + Auth + Firestore</p>

@@ -13,6 +13,7 @@ import {
   Database,
 } from 'lucide-react';
 import { IDEA_TYPES, IDEA_STATUSES } from '../data/sampleData.js';
+import AiDraftPanel from './AiDraftPanel.jsx';
 
 const STATUS_STYLES = {
   아이디어: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -33,10 +34,12 @@ const EMPTY_FORM = {
 
 export default function IdeasSection({
   ideas,
+  resources = [],
   user,
   isAdmin,
   isFirebaseConfigured,
   onAddIdea,
+  onAddResource,
   onUpdateIdea,
   onDeleteIdea,
   onSeedIdeas,
@@ -161,6 +164,16 @@ export default function IdeasSection({
             )}
           </div>
         </div>
+      )}
+
+      {/* Admin-only Gemini AI Draft & API Key Panel */}
+      {isAdmin && (
+        <AiDraftPanel
+          resources={resources}
+          onSaveToIdeas={onAddIdea}
+          onSaveToArchives={onAddResource}
+          busy={busy}
+        />
       )}
 
       {/* Header & Add Button */}
