@@ -7,7 +7,7 @@ import { getFirestore } from 'firebase/firestore';
  * 아래 이메일을 본인의 Google 계정 이메일로 바꿔주세요.
  * 이 이메일과 일치하는 계정으로 로그인한 경우에만 자료·아이디어의 추가/수정/삭제가 가능합니다.
  */
-export const ADMIN_EMAIL = 'admin@example.com';
+export const ADMIN_EMAIL = 'cnbe70@gmail.com';
 
 /**
  * [2] Firebase 설정 값(firebaseConfig) 붙여넣기
@@ -16,12 +16,12 @@ export const ADMIN_EMAIL = 'admin@example.com';
  * (.env 파일이나 Vercel 환경변수는 사용하지 않습니다.)
  */
 const firebaseConfig = {
-  apiKey: 'YOUR_API_KEY',
-  authDomain: 'YOUR_PROJECT_ID.firebaseapp.com',
-  projectId: 'YOUR_PROJECT_ID',
-  storageBucket: 'YOUR_PROJECT_ID.firebasestorage.app',
-  messagingSenderId: 'YOUR_MESSAGING_SENDER_ID',
-  appId: 'YOUR_APP_ID',
+  apiKey: 'AIzaSyDsPzOxaEBZ0Vvt7yWdEkx5Guqdhn7mLNs',
+  authDomain: 'gifted-c9567.firebaseapp.com',
+  projectId: 'gifted-c9567',
+  storageBucket: 'gifted-c9567.firebasestorage.app',
+  messagingSenderId: '64580559426',
+  appId: '1:64580559426:web:4917159fd5026e76d703db',
 };
 
 /**
